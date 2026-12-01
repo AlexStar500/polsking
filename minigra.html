@@ -48,7 +48,7 @@ button { font-family: inherit; }
 .label { font-weight: 800; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
 
 .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 300px; }
-.songs { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 340px; max-height: 190px; min-height: 52px; overflow-y: auto; padding: 2px 4px 6px; }
+.songs { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 340px; flex: 0 0 auto; max-height: min(190px, 30vh); min-height: 48px; overflow-y: auto; padding: 2px 4px 6px; }
 .song { display: flex; align-items: center; gap: 8px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 2px solid var(--border); background: var(--panel); box-shadow: 0 3px 0 var(--border); color: var(--text); font-weight: 800; font-size: 15px; cursor: pointer; flex-shrink: 0; }
 .song span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song.sel { border-color: var(--green); box-shadow: 0 3px 0 var(--green-d); background: #1e3311; }
@@ -293,6 +293,7 @@ function pairFiles(files) {
 }
 
 // lista piosenek: 1) samples/songs.json (opcjonalnie, ręcznie)  2) GitHub API (strony na github.io)  3) listing katalogu (np. python -m http.server)
+let discoverInfo = '';
 async function discoverSongs() {
   let list = [];
   try {
@@ -307,8 +308,13 @@ async function discoverSongs() {
       if (!seg.length) { repo = owner + '.github.io'; dir = ''; }
       else { repo = seg[0]; dir = seg.slice(1).join('/'); dir = dir ? dir + '/' : ''; }
       const r = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${dir}${SAMPLES_DIR.replace(/\/$/, '')}`);
-      if (r.ok) { const j = await r.json(); list = pairFiles(j.filter(x => x.type === 'file').map(x => x.name)); }
-    } catch (e) {}
+      if (r.ok) {
+        const j = await r.json(); list = pairFiles(j.filter(x => x.type === 'file').map(x => x.name));
+        if (list.length) { try { localStorage.setItem('polsking_rhythm_songlist', JSON.stringify(list)); } catch (e) {} }
+        else discoverInfo = 'GitHub API: w samples/ brak par .mid + .wav/.mp3';
+      } else discoverInfo = 'GitHub API: błąd ' + r.status + (r.status === 403 ? ' (limit zapytań - spróbuj za chwilę)' : '');
+    } catch (e) { discoverInfo = 'GitHub API: ' + e.message; }
+    if (!list.length) { try { list = JSON.parse(localStorage.getItem('polsking_rhythm_songlist') || '[]'); } catch (e) { list = []; } }
   }
   if (!list.length) {
     try {
@@ -351,7 +357,7 @@ async function loadSong(sg) {
   } catch (e) {
     if (curSong !== sg) return;
     setStatus(noSongs
-      ? 'Nie znaleziono piosenek. Dodaj do folderu samples/ pary plików, np. samples/nazwa.mid i samples/nazwa.wav (i otwórz stronę przez serwer). Możesz też wybrać pliki ręcznie:'
+      ? 'Nie znaleziono piosenek. Dodaj do folderu samples/ pary plików, np. samples/nazwa.mid i samples/nazwa.wav (i otwórz stronę przez serwer).' + (discoverInfo ? ' [' + discoverInfo + ']' : '') + ' Możesz też wybrać pliki ręcznie:'
       : 'Nie udało się wczytać „' + sg.name + '”. Sprawdź, czy istnieją pliki samples/' + sg.name + '.mid i samples/' + sg.name + '.wav.', 'err');
     $('filePick').classList.toggle('hidden', !noSongs); renderSongs(); return;
   }
