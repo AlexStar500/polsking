@@ -36,6 +36,7 @@ button { font-family: inherit; }
 
 .overlay { position: absolute; inset: 0; z-index: 20; background: rgba(12,21,25,.94); display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
   gap: 14px; padding: 24px; text-align: center; overflow-y: auto; }
+.overlay > * { flex-shrink: 0; }
 .overlay > :first-child { margin-top: auto; } .overlay > :last-child { margin-bottom: auto; }
 .hidden { display: none !important; }
 .overlay h1 { font-size: 32px; font-weight: 900; color: var(--red); letter-spacing: -.5px; }
@@ -47,7 +48,7 @@ button { font-family: inherit; }
 .label { font-weight: 800; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
 
 .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 300px; }
-.songs { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 340px; max-height: 190px; overflow-y: auto; padding: 2px 4px 6px; }
+.songs { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 340px; max-height: 190px; min-height: 52px; overflow-y: auto; padding: 2px 4px 6px; }
 .song { display: flex; align-items: center; gap: 8px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 2px solid var(--border); background: var(--panel); box-shadow: 0 3px 0 var(--border); color: var(--text); font-weight: 800; font-size: 15px; cursor: pointer; flex-shrink: 0; }
 .song span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song.sel { border-color: var(--green); box-shadow: 0 3px 0 var(--green-d); background: #1e3311; }
