@@ -1,5 +1,9 @@
-[
-  "Polsking - Class Zero",
-  "Polsking - Slim Emulated",
-  "Dynoro - In My Mind"
-]
+{
+  "comment": "сначало название, потом после `;` идёт возраст (0 - любой, а 18 - 18+ , и надо один раз будет подвердить в этой песне что вам есть 18, а потом дата в localStorage будет) а потом опять `;` и потом сложность (easy, medium, hard, insane, demon). Необязательно: ещё один `;` и цвета секций, например: 0:red, 30:blue, 75:purple",
+  "data": [
+    "Polsking - Class Zero; 0; easy",
+    "Polsking - Slim Emulated; 0; medium",
+    "Dynoro - In My Mind; 0; hard",
+    "Teminite - Slash Inferno; 0; insane"
+  ]
+}
