@@ -78,6 +78,8 @@ button { font-family: inherit; }
 .btn.ghost { background: var(--panel); border: 2px solid var(--border); box-shadow: 0 4px 0 var(--border); color: var(--text); }
 .btn.ghost:active { box-shadow: 0 2px 0 var(--border); }
 
+@media (max-width: 540px) { #game { box-shadow: none; } }
+.btn.small { padding: 10px; font-size: 14px; max-width: 220px; }
 .hint { color: var(--muted); font-weight: 700; font-size: 13px; line-height: 1.6; }
 .file-pick { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .file-pick label { display: flex; gap: 8px; align-items: center; justify-content: center; }
@@ -131,6 +133,7 @@ button { font-family: inherit; }
     <button class="btn" id="startBtn" disabled>START</button>
     <div class="hint">⌨️ Strzałki lub W / A / S / D (Ц / Ф / Ы / В)<br>📱 Dotykaj kolumn palcami</div>
     <a class="btn ghost" href="index.html">← WRÓĆ DO POLSKING</a>
+    <button class="btn ghost small" id="fxBtn">✨ Efekty: Pełne</button>
   </section>
 
   <!-- POTWIERDZENIE WIEKU -->
@@ -548,11 +551,21 @@ function show(id) { ['menu', 'pause', 'result', 'dead'].forEach(x => $(x).classL
 // ====== STAN (efekty) ======
 let beats = [], bars = [], beatPtr = 0, barPtr = 0, beatPulse = 0, barPulse = 0, shock = -1e9;
 let deadT = 0, dyingAt = 0, cracks = [];
-let lastTs = 0, emaDt = 16, slowFrames = 0, quality = 2, frameN = 0;     // quality: 2 pełna, 1 średnia, 0 oszczędna (automatycznie)
+let lastTs = 0, emaDt = 16, slowFrames = 0, frameN = 0, lastStageCol = '';
 let tgt = [], tgtSz = 0, ringS = [], ringSz = 0, disc = [], discSz = 0, laneG = [], vig = null;
 const glowCache = new Map();
 const isFF = /firefox/i.test(navigator.userAgent);
 const dprCap = isFF ? 1.25 : 1.75;
+// quality: 2 = Pełne, 1 = Mniej, 0 = Minimum. Zapisywane; Firefox na Androidzie domyślnie startuje z "Mniej"
+const fxSaved = localStorage.getItem('polsking_rhythm_fx');
+let quality = ['0', '1', '2'].includes(fxSaved) ? +fxSaved : (/Android/i.test(navigator.userAgent) && isFF ? 1 : 2);
+const FXN = ['Minimum', 'Mniej', 'Pełne'];
+function renderFx() { $('fxBtn').textContent = '✨ Efekty: ' + FXN[quality]; }
+function setQuality(q) {
+  quality = q; try { localStorage.setItem('polsking_rhythm_fx', q); } catch (e) {}
+  renderFx(); stage.style.background = ''; lastStageCol = ''; resize();
+}
+$('fxBtn').onclick = () => setQuality(quality === 0 ? 2 : quality - 1);
 const MISS_MAX = () => DIFFS[diffIdx].maxMiss;
 
 // ====== SEKCJE KOLORÓW ======
@@ -623,7 +636,7 @@ function loop(ts) {
     emaDt += (Math.min(100, ts - lastTs) - emaDt) * 0.1;
     if (state === 'play') {
       slowFrames = emaDt > 27 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
-      if (slowFrames > 150 && quality > 0) { quality--; slowFrames = 0; emaDt = 16; resize(); }
+      if (slowFrames > 150 && quality > 0) { slowFrames = 0; emaDt = 16; setQuality(quality - 1); }
     }
   }
   lastTs = ts;
@@ -680,7 +693,7 @@ function showDead() {
 }
 
 function burst(l, perfect, theme) {
-  const cx = l * lw + lw / 2, n = (perfect ? 20 : 10) >> (quality < 2 ? 1 : 0);
+  const cx = l * lw + lw / 2, n = (perfect ? 20 : 10) >> (2 - quality);
   for (let i = 0; i < n; i++) {
     const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.5, v = 120 + Math.random() * 280, r = Math.random();
     parts.push({ x: cx, y: hitY, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 0.45 + Math.random() * 0.45,
@@ -712,7 +725,7 @@ function press(id, l) {
   if (effects.length > 24) effects.shift();
   burst(l, perfect, themeAt(t));
   if (combo % 25 === 0) { milestone = { t0: now, txt: combo }; shakeT = now; shakeAmp = 3; }
-  if (navigator.vibrate) navigator.vibrate(8);
+  if (quality >= 2 && !isFF && navigator.vibrate) navigator.vibrate(8);
 }
 function release(id) { const l = downSrc[id]; if (l === undefined) return; delete downSrc[id]; held[l] = Math.max(0, held[l] - 1); }
 
@@ -866,11 +879,11 @@ function draw(t) {
   beatPulse = Math.max(0, beatPulse - dt * 3.5); barPulse = Math.max(0, barPulse - dt * 1.8);
 
   // analiza dźwięku (rzadziej na słabszej jakości)
-  if (an && state === 'play' && quality >= 1 && (quality === 2 || (frameN & 1))) {
+  if (an && state === 'play' && quality >= 2) {
     an.getByteFrequencyData(freq);
     bassT = (freq[1] + freq[2] + freq[3] + freq[4] + freq[5]) / 5 / 255;
-    if (quality >= 2) for (let i = 0; i < NB; i++) barH[i] += (freq[1 + Math.floor(Math.pow(i / NB, 1.7) * 90)] / 255 - barH[i]) * 0.35;
-  } else if (state !== 'play' || quality === 0) { bassT = 0; for (let i = 0; i < NB; i++) barH[i] *= 0.9; }
+    for (let i = 0; i < NB; i++) barH[i] += (freq[1 + Math.floor(Math.pow(i / NB, 1.7) * 90)] / 255 - barH[i]) * 0.35;
+  } else if (state !== 'play' || quality < 2) { bassT = 0; for (let i = 0; i < NB; i++) barH[i] *= 0.9; }
   bass += (bassT - bass) * 0.25;
   const pulse = Math.max(bass, beatPulse * .5);
 
@@ -887,8 +900,12 @@ function draw(t) {
 
   // tło
   const gl = glowSprite(th);
-  g.globalAlpha = .24 + pulse * .1; g.drawImage(gl, W / 2 - H * .85, -H * .85, H * 1.7, H * 1.7);
-  g.globalAlpha = .06 + pulse * .35; g.drawImage(gl, W / 2 - W * .9, hitY - W * .9, W * 1.8, W * 1.8);
+  if (quality >= 2) {          // wielkie świecenia na całym ekranie tylko na "Pełne"
+    g.globalAlpha = .24 + pulse * .1; g.drawImage(gl, W / 2 - H * .85, -H * .85, H * 1.7, H * 1.7);
+    g.globalAlpha = .06 + pulse * .35; g.drawImage(gl, W / 2 - W * .9, hitY - W * .9, W * 1.8, W * 1.8);
+  } else if (th !== lastStageCol) {   // na słabszych: tanie tło CSS, zmieniane tylko przy zmianie koloru
+    stage.style.background = `radial-gradient(ellipse at 50% 0%, ${rgba(th, .24)} 0%, rgba(0,0,0,0) 70%)`; lastStageCol = th;
+  }
   if (quality >= 2) {
     g.fillStyle = th; const bw = W / NB;
     for (let i = 0; i < NB; i++) { const h = barH[i] * H * .32; if (h < 1) continue; g.globalAlpha = .08 + barH[i] * .14; g.fillRect(i * bw + 1, H - h, bw - 2, h); }
@@ -904,7 +921,7 @@ function draw(t) {
   }
   // błysk i fala przy nowej sekcji
   const sf = 1 - (now - secT) / 700;
-  if (sf > 0) { g.globalAlpha = .25 * sf; g.fillStyle = th; g.fillRect(-10, -10, W + 20, H + 20); }
+  if (sf > 0 && quality >= 1) { g.globalAlpha = .25 * sf; g.fillStyle = th; g.fillRect(-10, -10, W + 20, H + 20); }
   const sh = (now - shock) / 1000;
   if (sh < 1) { g.globalAlpha = (1 - sh) * .8; g.strokeStyle = th; g.lineWidth = 6 * (1 - sh) + 1; g.beginPath(); g.arc(W / 2, hitY, sh * H * 1.1, 0, 7); g.stroke(); }
   g.globalAlpha = 1;
@@ -974,7 +991,7 @@ function draw(t) {
         }
       }
     }
-    if (a < .8) { g.globalAlpha = (1 - a / .8) * .9; g.fillStyle = '#fff'; g.font = '900 14px Nunito, sans-serif'; g.fillText(f.gain, cx, hitY - R - 12 - a * 34); }
+    if (a < .8 && quality >= 1) { g.globalAlpha = (1 - a / .8) * .9; g.fillStyle = '#fff'; g.font = '900 14px Nunito, sans-serif'; g.fillText(f.gain, cx, hitY - R - 12 - a * 34); }
   }
   effects.length = w; g.globalAlpha = 1;
 
@@ -983,7 +1000,7 @@ function draw(t) {
     for (let l = 0; l < 4; l++) parts.push({ x: l * lw + lw / 2 + (Math.random() - .5) * R * 1.4, y: hitY + R * .4, vx: (Math.random() - .5) * 24, vy: -(70 + Math.random() * 120), age: 0, life: .5 + Math.random() * .3, c: Math.random() < .5 ? COLORS[l] : '#ffe58a', s: 2 + Math.random() * 2.5, gr: -40 });
   }
   // iskry (kwadraciki - szybsze niż łuki, zwłaszcza w Firefoksie)
-  const cap = quality >= 2 ? 300 : 140; if (parts.length > cap) parts.splice(0, parts.length - cap);
+  const cap = quality >= 2 ? 300 : quality === 1 ? 100 : 40; if (parts.length > cap) parts.splice(0, parts.length - cap);
   w = 0;
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i]; p.age += dt; if (p.age >= p.life) continue;
@@ -1022,7 +1039,7 @@ function draw(t) {
   }
   // czerwona poświata po pudle
   const mf = 1 - (now - missT) / 350;
-  if (mf > 0 && !dying) { g.globalAlpha = .55 * mf; g.drawImage(vig, 0, 0, W, H); g.globalAlpha = 1; }
+  if (mf > 0 && !dying && quality >= 1) { g.globalAlpha = .55 * mf; g.drawImage(vig, 0, 0, W, H); g.globalAlpha = 1; }
   // przegrana: czerwień i pęknięcia
   if (dying) {
     const p = Math.min(1, (now - dyingAt) / 1100);
@@ -1044,7 +1061,7 @@ function draw(t) {
 }
 
 // ====== START ======
-renderOffset(); renderDiffs(); resize();
+renderOffset(); renderDiffs(); renderFx(); resize();
 init();
 </script>
 </body>
